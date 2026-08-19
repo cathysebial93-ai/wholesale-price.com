@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>RM Health Meds — Product Price List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#0E2A22;
+    --panel:#123328;
+    --panel-2:#0C241B;
+    --glow:#6EE7A8;
+    --glow-dim:#3F9C71;
+    --paper:#F6F2E9;
+    --paper-2:#EDE6D4;
+    --brass:#C99A3D;
+    --brick:#B7473D;
+    --line: rgba(14,42,34,0.14);
+    --ink-soft: rgba(14,42,34,0.62);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    max-width:640px;
+    margin:0 auto;
+    padding:22px 18px 60px;
+  }
+
+  /* ---- Letterhead ---- */
+  .letterhead{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:1.5px solid var(--ink);
+    padding-bottom:12px;
+    margin-bottom:4px;
+  }
+  .letterhead h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:19px;
+    font-weight:700;
+    letter-spacing:0.01em;
+    margin:0 0 3px;
+    line-height:1.15;
+  }
+  .letterhead p{
+    margin:0;
+    font-size:11.5px;
+    color:var(--ink-soft);
+    letter-spacing:0.02em;
+  }
+  .letterhead .tag{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.11em;
+    color:var(--brass);
+    font-weight:600;
+    white-space:nowrap;
+    padding-left:12px;
+  }
+  .ticker{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+    display:flex;
+    justify-content:space-between;
+    margin:9px 0 22px;
+    letter-spacing:0.02em;
+  }
+  .ticker span b{color:var(--ink);font-weight:600;}
+
+  /* ---- search ---- */
+  .input-row{
+    display:flex; gap:8px; margin-top:4px;
+  }
+  .search-field{ flex:1; position:relative; }
+  .search-field input{
+    width:100%;
+    background:#fff;
+    border:1.5px solid var(--ink);
+    border-radius:10px;
+    padding:13px 14px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:14.5px;
+    color:var(--ink);
+    outline:none;
+  }
+  .search-field input::placeholder{ color:rgba(14,42,34,0.4); }
+  .search-field input:focus{
+    border-color:var(--brass);
+    box-shadow:0 0 0 3px rgba(201,154,61,0.18);
+  }
+  .hint{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    color:var(--ink-soft);
+    margin:8px 2px 0;
+    letter-spacing:0.02em;
+  }
+
+  /* ---- browse button ---- */
+  .browse-btn{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-top:16px;
+    background:var(--panel);
+    border:1.5px solid var(--panel);
+    border-radius:10px;
+    padding:14px 16px;
+    font-family:'Space Grotesk',sans-serif;
+    font-size:13.5px;
+    font-weight:600;
+    letter-spacing:0.02em;
+    color:var(--glow);
+    cursor:pointer;
+    transition:background .12s ease, transform .08s ease;
+  }
+  .browse-btn:hover{ background:var(--panel-2); }
+  .browse-btn:active{ transform:scale(0.99); }
+  .browse-btn-arrow{
+    font-family:'IBM Plex Mono',monospace;
+    color:var(--brass);
+  }
+
+  /* ---- import button ---- */
+  .import-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-top:8px;
+  }
+  .import-btn{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    background:transparent;
+    border:1.5px dashed var(--ink-soft);
+    border-radius:10px;
+    padding:11px 14px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    font-weight:600;
+    letter-spacing:0.02em;
+    color:var(--ink-soft);
+    cursor:pointer;
+    transition:border-color .12s ease, color .12s ease;
+  }
+  .import-btn:hover{ border-color:var(--ink); color:var(--ink); }
+  .import-status{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    color:var(--ink-soft);
+    margin:6px 2px 0;
+    letter-spacing:0.02em;
+    min-height:13px;
+  }
+  .import-status.ok{ color:var(--glow-dim); }
+  .import-status.err{ color:var(--brick); }
+
+  /* ---- back button ---- */
+  .back-btn{
+    background:transparent;
+    border:none;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    font-weight:600;
+    letter-spacing:0.03em;
+    color:var(--ink-soft);
+    padding:14px 2px 4px;
+    margin:0;
+    cursor:pointer;
+  }
+  .back-btn:hover{ color:var(--ink); }
+
+  /* ---- tab bar ---- */
+  .tab-bar{
+    display:flex;
+    gap:8px;
+    margin:20px 0 4px;
+    border-bottom:1.5px solid var(--ink);
+    padding-bottom:0;
+  }
+  .tab-btn{
+    flex:1;
+    background:transparent;
+    border:none;
+    font-family:'Space Grotesk',sans-serif;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0.03em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    padding:10px 6px 12px;
+    cursor:pointer;
+    border-bottom:2.5px solid transparent;
+    margin-bottom:-1.5px;
+    transition:color .12s ease, border-color .12s ease;
+  }
+  .tab-btn:hover{ color:var(--ink); }
+  .tab-btn.active{
+    color:var(--ink);
+    border-bottom-color:var(--brass);
+  }
+
+  /* ---- results list ---- */
+  .list-section{ margin-top:18px; }
+  .list-head{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:10px;
+  }
+  .list-head h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:12.5px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    margin:0;
+    color:var(--ink);
+  }
+  .list-head span{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+  }
+  .row-item{
+    display:flex; justify-content:space-between; align-items:center;
+    gap:10px;
+    padding:11px 4px;
+    border-bottom:1px solid var(--line);
+    background:transparent;
+  }
+  .row-item .rname{
+    font-size:13px;
+    font-weight:500;
+    line-height:1.3;
+  }
+  .row-item .rmeta{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    color:var(--ink-soft);
+    margin-top:3px;
+    letter-spacing:0.01em;
+  }
+  .row-item .rprice{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:14.5px;
+    font-weight:600;
+    color:var(--ink);
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  .empty-list{
+    text-align:center;
+    padding:30px 10px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    color:var(--ink-soft);
+  }
+
+  /* ---- footer ---- */
+  footer{
+    margin-top:36px;
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    display:flex; justify-content:space-between;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:9.5px;
+    color:var(--ink-soft);
+    letter-spacing:0.03em;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="letterhead">
+    <div>
+      <h1>RM Health Meds Pharmacy and General Mdse., Inc.</h1>
+      <p>Poblacion Kapatagan, Lanao del Norte</p>
+    </div>
+    <div class="tag">Price List</div>
+  </div>
+  <div class="ticker">
+    <span>Office Warehouse · Generics <b id="asOfDate">As of 08/18/2026</b></span>
+    <span><b id="totalCount">—</b> items</span>
+  </div>
+
+  <div class="input-row">
+    <div class="search-field">
+      <input id="searchInput" type="text" inputmode="search" autocomplete="off"
+             placeholder="Search by name or product ID…" />
+    </div>
+  </div>
+  <p class="hint" id="hintText">Search across all items, or browse the full catalog.</p>
+
+  <button class="browse-btn" id="browseBtn" type="button">
+    <span>Browse All Items</span>
+    <span class="browse-btn-arrow">→</span>
+  </button>
+
+  <div class="import-row">
+    <button class="import-btn" id="importBtn" type="button">
+      <span>⭱ Import Price List (.xlsx)</span>
+    </button>
+    <input type="file" id="importInput" accept=".xlsx,.xls" style="display:none;" />
+  </div>
+  <p class="import-status" id="importStatus"></p>
+  <p class="import-status" id="resetRow" style="display:none;">
+    <span id="resetLink" style="cursor:pointer;text-decoration:underline;">Clear saved list &amp; use built-in list</span>
+  </p>
+
+  <div id="browseWrap" style="display:none;">
+    <button class="back-btn" id="backBtn" type="button">← Back</button>
+
+    <div class="tab-bar" id="tabBar">
+      <button class="tab-btn active" data-tab="AF" type="button">A–F</button>
+      <button class="tab-btn" data-tab="GM" type="button">G–M</button>
+      <button class="tab-btn" data-tab="NS" type="button">N–S</button>
+      <button class="tab-btn" data-tab="TZ" type="button">T–Z</button>
+    </div>
+  </div>
+
+  <div class="list-section" id="listSection" style="display:none;">
+    <div class="list-head">
+      <h2 id="listTitle">A–F</h2>
+      <span id="resultCount">—</span>
+    </div>
+    <div id="resultsList"></div>
+  </div>
+
+  <footer>
+    <span>Product is Active · Office Warehouse</span>
+    <span id="footRight"></span>
+  </footer>
+</div>
+
+<script>
+/* PRODUCTS: [id, name, unit, price] */
+let PRODUCTS = [["1-6-12FRTE","1-6-12 MYREVIT-B TAB 100S","PCS",1.5],["1-6-12L","1-6-12 REViTAPLEX TAB 100s","PCS",1.8],["ACE200","ACETYLCYSTEINE 200MG GRAN 10S","PCS",11.0],["ACCT","ACETYLCYSTEINE 600MG POW 10S","PCS",21.0],["ACIC200","ACICLOVIR 200MG 100s GEN","PCS",3.75],["AC400","ACICLOVIR 400MG 30s GEN","PCS",9.0],["ACVR8","ACICLOVIR 800MG 20S GEN","PCS",22.0],["ALLPRNL","ALLOPURINOL 100MG TAB 100s","PCS",1.1],["ALLPRNL3","ALLOPURINOL 300MG TAB 100s","PCS",3.15],["ALUMAM60","ALUMINUM MAG  60ML X 144CS","PCS",25.0],["LALMG2","ALUMINUM MAG 120ML X 72CS","PCS",44.0],["GLMLCDLS","ALUMINUM MAGNESIUM TAB 100`S","PCS",1.7],["LAMBRXL","AMBROXOL 15MG/60ML X 144CS","PCS",18.0],["AMBRXL2","AMBROXOL 30MG TAB 100s","PCS",0.8],["AMBRO","AMBROXOL 30MG/60ML X 144CS","PCS",32.0],["AMBR75","AMBROXOL 75MG CAP 100S","PCS",8.1],["AMBRXL-DRP","AMBROXOL DROP 15ML X 144CS","PCS",21.0],["AMLD10","AMLODIPINE 10MG TAB 100S","PCS",1.5],["AMLO5M","AMLODIPINE 5MG TAB 100S","PCS",1.25],["AMX250L","AMOXICILLIN  250MG CAP 100S","PCS",2.25],["AMXM","AMOXICILLIN 125MG/60ML X 144CS","PCS",24.0],["LAMXLS3","AMOXICILLIN 250MG/60ML X 144CS","PCS",32.0],["AM50","AMOXICILLIN 500MG CAP 100S","PCS",2.25],["ADRPS","AMOXICILLIN DROPS 10ML","PCS",23.0],["AMPCLN1G","AMPICILLIN 1G VIAL","PCS",30.0],["AMPCLNVL2","AMPICILLIN 250 VIAL 10`S","PCS",22.0],["AMPCNV","AMPICILLIN 500MG VIAL","PCS",22.0],["ASCOGE","ASCORBIC ACID 500MG 100`S X150CS GEN","PCS",1.0],["ASDRP","ASCORBIC ACID DROPS 15ML","PCS",20.0],["AS120","ASCORBIC ACID SYR 120ML","PCS",43.0],["ASC60","ASCORBIC ACID SYR 60ML","PCS",29.0],["ASPI80","ASPIRIN 80MG 100S","PCS",1.1],["ATNLOL50","ATENOLOL 50MG 100s","PCS",2.15],["ATOR10S","ATORVASTATIN 10MG 100S","PCS",3.0],["ATRVS20","ATORVASTATIN 20MG 100S","PCS",4.25],["ATRV40","ATORVASTATIN 40MG TAB 100","PCS",6.0],["AT80","ATORVASTATIN 80MG TAB 100S","PCS",6.0],["AZITDRPS","AZITHROMYCIN 200MG/5ML 15ML","PCS",91.0],["AZITHR","AZITHROMYCIN 500MG 3s","PCS",49.0],["BEPN","BED PAN PLASTIC BLUE INTRAPLAS","PCS",127.0],["BETA16","BETAHISTINE 16MG TAB 100S","PCS",9.0],["BETA8","BETAHISTINE 8MG TAB 100S","PCS",7.75],["GBSCDIL","BISACODYL 5MG TAB 100s","PCS",1.0],["BMHXN","BROMHEXINE  TAB 100s","PCS",0.45],["BU250MG","BUDESONIDE 250MG/ML NEB 35`S","PCS",56.0],["CLCM","CALCIUM CARBONATE 500MG TAB 100S","PCS",1.35],["CRIL25","CAPTOPRIL 25MG  TAB 100S","PCS",1.25],["C200MG","CARBAMAZEPINE 200MG 100S/50S","PCS",5.35],["CARCSOL","CARBOCISTENE 125MG/60ML X144CS CES","PCS",22.75],["LCARBO","CARBOCISTENE 250MG/60ML X144CS LF","PCS",25.0],["CARBOB","CARBOCISTENE 500MG CAP 100`S X 100CS","PCS",1.5],["CRBMRL","CARBOCISTENE DROPS 15ML","PCS",18.0],["CFCL125","CEFACLOR 125MG/60ML","PCS",106.0],["CF250","CEFACLOR 250MG/60ML GEN","PCS",157.0],["CFC500","CEFACLOR 500MG CAP 50S","PCS",19.0],["CFCLR","CEFACLOR DROPS 20ML","PCS",74.0],["LCFLXNLS2","CEFALEXIN 125/60ML X144CS TM/LF","PCS",27.0],["LCFLXNLS","CEFALEXIN 250/60ML X144CS LS TM","PCS",40.0],["CFLXN250L","CEFALEXIN 250MG 100s LF","PCS",2.5],["CFLXNJB","CEFALEXIN 500MG 100`S X100CS JB/FL","PCS",3.25],["CFLXNDRP","CEFALEXIN DROPS 10ML TM","PCS",22.0],["CFLXM","CEFIXIME 100/60ML","PCS",195.0],["CFXM30S","CEFIXIME 200MG TAB 30S","PCS",20.0],["CFXMDRP","CEFIXIME DROPS 10ML","PCS",98.0],["CTRN1","CEFTRIAXONE 1G VIAL RP","PCS",42.0],["CEFU125","CEFUROXIME 125/50 CEFUROX","PCS",175.0],["CEFU250","CEFUROXIME 250/50ML X 100CS","PCS",168.0],["CEFU","CEFUROXIME 500MG TAB 10`S X 350CS","PCS",27.0],["ICFRXM750","CEFUROXIME 750MG VIAL","PCS",31.0],["CL200","CELECOXIB 200MG 100`S X 65CS GEN","PCS",6.0],["CLC400","CELECOXIB 400MG 100S","PCS",12.0],["CFC-L","CERVICAL FOAM COLLAR LARGE","PCS",495.0],["CFC-M","CERVICAL FOAM COLLAR MEDIUM","PCS",495.0],["CFC-S","CERVICAL FOAM COLLAR SMALL","PCS",495.0],["C10MG","CETIRIZINE 10MG TAB 100s","PCS",1.3],["CT60","CETIRIZINE 5MG/60ML X 144CS","PCS",37.0],["CTRZDRP","CETIRIZINE DROPS 10ML X 144CS","PCS",34.0],["LCHLRMPNCL","CHLORAMPHENICOL 125/60ML","PCS",40.0],["CLRMPNCLLS","CHLORAMPHENICOL 500MG gen","PCS",4.1],["CLORAM60B","CHLORPHENAMINE 125/60ML","PCS",22.0],["CPRMN","CHLORPHENAMINE 4MG TAB 100s","PCS",0.6],["CMTDNLS","CIMETIDINE 200MG TAB 100s","PCS",0.8],["CMTDN400","CIMETIDINE 400MG TAB 100s","PCS",3.15],["C25MG","CINNARIZINE 25MG TAB 100s","PCS",1.25],["CPRFLXCN","CIPROFLOXACIN 500MG TAB 100s","PCS",4.25],["CTCLNE1G","CITICOLINE 1G TAB 30S","PCS",61.0],["CIT250","CITICOLINE 250MG/2ML AMP","PCS",130.0],["CTCLN500","CITICOLINE 500MG AMP","PCS",0.0],["CTCNE","CITICOLINE 500MG TAB 30S","PCS",34.0],["CLRT","CLARITHROMYCIN 250MG 70ML","PCS",409.0],["CLRT30","CLARITHROMYCIN 500MG 30s","PCS",20.0],["CLNDA150","CLINDAMYCIN 150MG CAP 100s","PCS",4.0],["CLNDMCN300","CLINDAMYCIN 300MG CAP 100s","PCS",5.75],["CLNDINE","CLONIDINE 75MG 100S","PCS",9.5],["CLP75","CLOPIDOGREL 75MG 100S GEN","PCS",4.0],["LCLX","CLOXACILLIN 125/60ML LS","PCS",23.0],["LCLXB","CLOXACILLIN 250/60 BEA","PCS",41.0],["CLXCLNLS","CLOXACILLIN 500MG CAP 100S","PCS",4.1],["COMX60","CO-AMOXICLAV 156.25/60ML","PCS",129.0],["104692","CO-AMOXICLAV 1G TAB 12S","PCS",29.0],["CO250","CO-AMOXICLAV 312.5/60ML","PCS",142.0],["COAM","CO-AMOXICLAV 457MG/70ML","PCS",220.0],["CA625","CO-AMOXICLAV 625MG 14s/20s","PCS",25.0],["CLDRX-PPA","COLDREX -PPA TAB 100S","PCS",1.5],["CRDINDO","CORD CLAMP INDO/PARTNERS","PCS",7.0],["CORTI400","COTRIMOXAZOLE 400MG TAB","PCS",1.5],["LCTRI","COTRIMOXAZOLE 60ML X 144CS KTRX","PCS",41.0],["COTRIFLP","COTRIMOXAZOLE 960MG TAB 100S","PCS",2.5],["DXNP","DEXA+NEO+POLY 5ML EAR DROPS","PCS",171.0],["DNP","DEXA+NEO+POLY 5ML EYE DROPS","PCS",171.0],["DEXTRO","DEXAMETHASONE TAB 100s","PCS",0.7],["DXMTSNL","DEXTROMETHORPHAN 100s","PCS",1.25],["DEX60","DEXTROMETHORPHAN 60ML","PCS",23.0],["DCLY","DICLOFENAC 50MG LYD 100s","PCS",1.25],["DCLVN","DICYCLOVERINE 100S SCH","PCS",0.4],["LDCYCL-AM","DICYCLOVERINE 60ML X 144CS AM/MRX","PCS",21.0],["DIPH","DIPHENHYDRAMINE 50MG AMP","PCS",81.0],["DIP","DIPHENHYDRAMINE 50MG CAP 100s","PCS",1.5],["DPNP60","DIPHENHYDRAMINE SYRUP 60ML","PCS",21.5],["SRGID","DISPO 10ML SYRING INDO/CRDNL","PCS",6.35],["SYRIND","DISPO 1ML SYRINGE INDO/CRDNL/SCRE","PCS",4.2],["DSSIDP","DISPO 3ML SYRINGE INDO/CRDNL/SCRE","PCS",4.2],["DSP5CC","DISPO 5ML SYRNG INDO/CARDNAL","PCS",4.0],["DMP","DOMPERIDONE 10MG 100`S","PCS",1.6],["DMPRD","DOMPERIDONE SYR 60ML","PCS",93.0],["DXCCLN","DOXYCYCLINE CAP 100s LS","PCS",1.6],["ENA10","ENALAPRIL 10MG 100`S","PCS",5.5],["ENA5","ENALAPRIL 5MG 100`S","PCS",3.25],["EPN1","EPINEPHRINE 1MG AMP","PCS",31.25],["ERY60","ERYTHROMYCIN 200MG/60ML","PCS",59.0],["ERTMCN2","ERYTHROMYCIN 500MG TAB 100s","PCS",7.0],["ERY5","ERYTHROMYCIN EYE OINT 5G","PCS",176.0],["ESOM","ESOMEPRAZOLE 40MG CAP 30S/14S","PCS",7.0],["LURVT","EURIVIT - M 120ML","PCS",67.0],["LERNT","EURIVIT 60ML","PCS",53.0],["EUR100","EURIVIT-M TAB 100`S","PCS",3.0],["LTXGLUS","EXAMINATION GLOVES L INDO/GLMD/LTX","PCS",2.5],["EGMED","EXAMINATION GLOVES MED GL","PCS",2.5],["FEBU","FEBUXOSTAT 40MG TAB 30S","PCS",15.0],["FOLF18SM","FOLEY BAG CAT F18 SPX/PNR/SPR-B/SUR","PCS",47.25],["FOLY","FOLEY BAG CAT.F16 PRTNER/SURG","PCS",47.25],["FRLVTLS","FORALIVIT 100`S LS","PCS",2.25],["FRSMD40","FUROSEMIDE 40MG TAB 100s","PCS",0.8],["FRUS10","FUROSEMIDE AMP 10MG/ML","PCS",12.5],["GUZSU4X4","GAUZE PADS 4X4 INDO/GLMD","PCS",3.5],["GZPTR","GAUZE PADs 4x4 PRNR/TRUCR","PCS",3.5],["GZR","GAUZE ROLL 24X28 SURG MS","PCS",1058.5],["BB5","GENTAMICIN AMP 40MGX2ML","PCS",14.25],["GNTAEDRP","GENTAMICIN EYE/EAR DROP","PCS",123.0],["GLYBCMD","GLIBENCLAMIDE 5MG 100s LS","PCS",1.6],["GLIC80","GLICLAZIDE 80MG 100s","PCS",4.0],["GLM2","GLIMEPIRIDE 2MG TAB 100s","PCS",2.6],["GLM3","GLIMEPIRIDE 3MG TAB 100s","PCS",5.0],["GLM4","GLIMEPIRIDE 4MG TAB 100S","PCS",6.0],["IHYRDO","HYDROCORTISONE 100mg VIAL","PCS",41.75],["HYCN","HYOSCINE 10MG TAB 100s","PCS",6.0],["HYSCNAMP","HYOSCINE 20MG/ML AMP LS","PCS",38.0],["IBRFNTM","IBUPROFEN 200MG 100s sch","PCS",1.6],["IBPRFN400","IBUPROFEN 400MG 100s sch","PCS",1.6],["INSU5","INSULIN 0.5ML(1/2CC) G29 TERUMO","PCS",11.5],["TERUMO","INSULIN 1ML/CC G29 TERUMO","PCS",10.0],["IVG18","IV CANNULA G18 HINDU/INDO","PCS",30.0],["IVCG20","IV CANNULA G20 HINDU/INDO","PCS",30.0],["IVCG22","IV CANNULA G22 HINDU/INDO","PCS",30.0],["IVC24","IV CANNULA G24 HINDU/INDO","PCS",30.0],["IVCT","IV CANNULA G26 HINDU/INDO","PCS",38.0],["KETO-ESS","KETOANALOGUE+ESS. AMINO TAB 100S","PCS",14.0],["KTC5G","KETOCONAZOLE 20MG CRM 15G","PCS",54.0],["K30MG","KETOROLAC 30MG/ML AMP","PCS",36.75],["LGND","LAGUNDI 300/60ML GEN","PCS",47.25],["LGNDIP","LAGUNDI 300MG TABS 100S","PCS",3.0],["LAGF600","LAGUNDI 600MG GEN 100S","PCS",3.7],["LANS28","LANSOPRAZOLE 30MG CAP 14S","PCS",15.0],["LEV","LEVETIRACETAM 500MG TAB 10S","PCS",11.25],["LEVO500","LEVOFLOXACIN 500MG 100S/30S GEN","PCS",18.5],["ILDCN","LIDOCAINE  BOX  50S","PCS",35.0],["ILDCN2","LIDOCAINE VIAL 50ML","PCS",95.0],["LPRMDE","LOPERAMIDE CAP 100`S X 100CS","PCS",0.85],["LRT10","LORATADINE 10MG TAB 100S","PCS",3.5],["LSRTN100G","LOSARTAN 100MG TAB 100s","PCS",4.25],["LSRTN50G","LOSARTAN 50MG TAB 100`S","PCS",2.8],["LOAMLO","LOSARTAN+AMLO 50/5MG TAB 100S","PCS",6.75],["LSRTN100","LOSARTAN+HYDRO 100MG/25MG TAB 100S","PCS",5.25],["LSRTN-HYD","LOSARTAN+HYDRO 50/12.5MG TAB 100S","PCS",4.25],["ISM","MACRO SET- CSMED/INSET","PCS",31.0],["MUGN","MALE URINAL GREEN","PCS",46.5],["DMSK","MASK EARLOOP 50S","PCS",3.4],["MF500LCPI","MEBENDAZOLE 500 100s SCH","PCS",3.6],["MSS","MEBENDAZOLE 60ML","PCS",32.0],["MEFE250L","MEFENAMIC 250MG 100s SCH","PCS",0.95],["MEFE500LF","MEFENAMIC 500MG 100`S X 100CS FPL","PCS",1.4],["LMEFE","MEFENAMIC 60ML MYRX/TM","PCS",25.0],["MEL15","MELOXICAM 15MG 50S/100S LS","PCS",3.15],["MEL7-5","MELOXICAM 7.5MG 100S","PCS",2.35],["MNDN","MENADIONE TAB 100s GEN","PCS",0.7],["MLDP2","METFORMIN 500MG 100s GEN","PCS",1.1],["MET5","METOCLOPRAMIDE 5MG AMP","PCS",10.5],["LMTCLPRMD","METOCLOPRAMIDE 60ML","PCS",24.5],["MET100","METOPROLOL 100MG 100s","PCS",2.0],["MET50","METOPROLOL 50MG 100s LS","PCS",1.0],["METROBTN","METRONIDAZOLE 125/60  BTN","PCS",19.75],["MTNDZLSCH","METRONIDAZOLE 500MG TAB 100S","PCS",1.65],["MTRVLLS","METRONIDAZOLE 500MG VIAL 100ML","PCS",32.0],["MHSRP","MICRO SET-COSMED/INSET","PCS",30.0],["MCT1-2","MICROPORE  1/2X10 24 MS","PCS",30.0],["MCT1","MICROPORE  1X10 12s MS","PCS",60.0],["MLTEU","MULTI-VIT+FE CAP 100s","PCS",2.6],["MLTI120","MULTIVITAMINS 120ML","PCS",36.0],["MLTTSTR","MULTIVITAMINS 60ML COMBI","PCS",24.0],["MULMIN","MULTIVITAMINS CAP 100S","PCS",1.0],["MULDRP","MULTIVITAMINS DROPS 15ML COMBI","PCS",17.25],["MPRCN","MUPIROCIN OINT 5G","PCS",94.5],["NPRN500","NAPROXEN 500MG 100s GEN","PCS",5.25],["NBLZRS","NEBULIZER NEB SESEMED BIG/SURGI","PCS",1704.0],["NBSM","NEBULIZER NEB SESEMED/SURGI MINI X8CS","PCS",1150.0],["NBRPT","NEBULIZING KIT PRTNR/ACUMX/INDO","PCS",43.0],["NENR","NEURONERV TAB 100`S","PCS",4.25],["NPDN10H","NIFEDIPINE 10MG 100s / CALCIGARD","PCS",3.0],["NFDPNLS","NIFEDIPINE 5MG 100s / CALCIGARD","PCS",2.25],["NRFLXN","NORFLOXACIN 400MG 100s LS","PCS",2.25],["NYST30","NYSTATIN DROPS 30ML","PCS",142.0],["DMPRZL","OMEPRAZOLE 20MG 100s GEN","PCS",3.25],["OME70","OMEPRAZOLE 40MG 70S/100S GEN","PCS",9.2],["OM40MG","OMEPRAZOLE 40MG VIAL 10`S ULSK","PCS",92.0],["IOXY","OXYTOCIN 1ML INJ.","PCS",27.0],["PNTZOL","PANTOPRAZOLE 40MG 100S","PCS",7.0],["LPM125","PARACETAMOL 125/60ML X144CS LF/SL","PCS",20.0],["ASGTO2","PARACETAMOL 125/60ML X144CS MYR","PCS",36.75],["PAR150","PARACETAMOL 150MG AMP 10s","PCS",20.0],["LPARABEA60","PARACETAMOL 250/60ML X144CS BEA","PCS",20.0],["LPARAM","PARACETAMOL 250/60ML X144CS MREX","PCS",42.0],["PRSJ","PARACETAMOL 500MG TAB 100S X 225CS","PCS",1.5],["LPRCMRXDRP","PARACETAMOL DROPS MRX 144CS","PCS",33.25],["PNYL60","PHENYLPROPANOLAMINE 60ML X 144CS","PCS",21.0],["PNYL15","PHENYLPROPANOLAMINE DROPS","PCS",20.0],["PRXCM2","PIROXICAM 10MG CAP 100s","PCS",1.4],["PIRO20","PIROXICAM 20MG CAP 100s","PCS",2.5],["PREDD10","PREDNISONE 10MG 100S","PCS",1.3],["PR20M","PREDNISONE 20MG 100S","PCS",4.5],["PREDDM","PREDNISONE 5MG DM 100s","PCS",0.85],["BBPT","PREGNANCY TEST AD/PRTR/SG 100`S","PCS",30.0],["PRO10M","PROPRANOLOL 10MG 100s GEN","PCS",1.0],["PRO","PROPRANOLOL 40MG 100s SC","PCS",1.5],["RNTDN150","RANITIDINE 150MG TAB 100s","PCS",2.25],["RANI300","RANITIDINE 300MG TAB 100S","PCS",4.7],["RNTDN","RANITIDINE 50MG INJ K","PCS",36.75],["RXDL100","SALBUTAMOL  2MG 100s LS","PCS",0.4],["SLBINH","SALBUTAMOL 100MCG INHALER","PCS",179.0],["SABU4","SALBUTAMOL 4MG 100S","PCS",0.6],["LSALBU60BG","SALBUTAMOL 60ML MRX/LM/EL","PCS",18.75],["SGTAB","SALBUTAMOL GUAIA 100s","PCS",1.6],["SG60","SALBUTAMOL GUAIA 60ML","PCS",27.0],["S2R","SILK 2/0 ROUND SUTURE METRIK","PCS",35.0],["S3R","SILK 3/0 ROUND SUTURE TDR MERTRK","PCS",35.0],["SMVS10","SIMVASTATIN 10MG 100'S","PCS",2.15],["SIM20","SIMVASTATIN 20MG 100`S","PCS",2.75],["SMVS40","SIMVASTATIN 40MG 100'S","PCS",3.75],["SDMZINC","SODIUM ASCORBATE + ZNC 100S","PCS",2.25],["S-ASCRBATE","SODIUM ASCORBATE CAP 100S","PCS",2.0],["SLSVM","SOLU-SET VLUMTRC SET CSMD","PCS",176.0],["SCUP","SPECIMEN CUP 40ML INTRAPLAS","PCS",7.0],["PCPFRT","SYMDEX-D FORTE TAB 100S","PCS",4.0],["SYM60","SYMDEX-D SYRUP 60ML X 144CS","PCS",55.0],["PCPC","SYMDEX-D TAB 100S","PCS",3.15],["ABHYTX","TETANUS TOXOID (ABHAY-TOX) 40IU/0.5ML I.S","PCS",123.5],["TT40IU","TETANUS TOXOID (T-VAC) 40IU/.5ML","PCS",110.0],["TRTCLN2","TETRACYCLINE 500MG LS","PCS",4.2],["THDG","THERMOMETER DGTAL SUR/CAR/ELITE","PCS",134.0],["TOBRAE","TOBRA+DEXA EYE DROPS 10ML","PCS",175.0],["TXD","TOBRA+DEXA EYE DROPS 5ML","PCS",150.0],["TBR5","TOBRAMYCIN EYE DROPS 5ML/6ML","PCS",187.2],["TRAGN","TRAMADOL 50MG AMP 10s GEN","PCS",23.0],["TRAMDL","TRAMADOL 50MG CAP 100s","PCS",1.75],["TRNXMCC","TRANEXAMIC ACID 500MG CAP 100s","PCS",8.0],["ITRNXMC","TRANEXAMIC ACID 5ML AMP","PCS",61.0],["TRIME","TRIMETAZIDINE 35MG 30S/100S","PCS",7.35],["URNL-INTR","URINAL PLSTC BLU INTRAPLAS","PCS",88.0],["URNBPR","URINE BAG 2000CC PRTNR/INDO","PCS",22.0],["URCPK","URINE COL PEDIA PRTNER/SURG","PCS",7.0],["VAL160","VALSARTAN 160MG TAB 30S","PCS",15.75],["VAL80","VALSARTAN 80MG TAB 30S","PCS",12.25],["VRN50LS","VOREN 50MG 100s LS","PCS",3.0],["RMZ60","ZINC SULFATE SYR 60ML","PCS",29.0]];
+
+const RANGES = {
+  AF: c => c >= 'A' && c <= 'F',
+  GM: c => c >= 'G' && c <= 'M',
+  NS: c => c >= 'N' && c <= 'S',
+  TZ: c => c >= 'T' && c <= 'Z'
+};
+const TAB_LABELS = { AF:'A–F', GM:'G–M', NS:'N–S', TZ:'T–Z' };
+
+let activeTab = 'AF';
+let browseOpen = false;
+const searchInput = document.getElementById('searchInput');
+const resultsList = document.getElementById('resultsList');
+const resultCount = document.getElementById('resultCount');
+const listTitle = document.getElementById('listTitle');
+const totalCount = document.getElementById('totalCount');
+const footRight = document.getElementById('footRight');
+const browseBtn = document.getElementById('browseBtn');
+const backBtn = document.getElementById('backBtn');
+const browseWrap = document.getElementById('browseWrap');
+const listSection = document.getElementById('listSection');
+const hintText = document.getElementById('hintText');
+
+const STORAGE_KEY = 'rmHealthMedsPriceList_v1';
+
+function saveToStorage(products, asOf){
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      products: products,
+      asOf: asOf || null,
+      savedAt: new Date().toISOString()
+    }));
+    return true;
+  } catch (err){
+    console.warn('Could not save price list locally:', err);
+    return false;
+  }
+}
+
+function loadFromStorage(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.products) || !parsed.products.length) return null;
+    return parsed;
+  } catch (err){
+    console.warn('Could not load saved price list:', err);
+    return null;
+  }
+}
+
+// If a previously-imported price list was saved on this device/browser, use it
+// automatically instead of the price list baked into the page.
+const DEFAULT_PRODUCTS = PRODUCTS;
+const savedData = loadFromStorage();
+if (savedData){
+  PRODUCTS = savedData.products;
+}
+
+totalCount.textContent = PRODUCTS.length.toLocaleString();
+footRight.textContent = 'Generated ' + new Date().toLocaleDateString('en-PH', { year:'numeric', month:'2-digit', day:'2-digit' });
+if (savedData){
+  if (savedData.asOf) document.getElementById('asOfDate').textContent = savedData.asOf;
+  const savedStatus = document.getElementById('importStatus');
+  if (savedStatus){
+    savedStatus.textContent = 'Using saved list (' + PRODUCTS.length.toLocaleString() + ' items, imported ' +
+      new Date(savedData.savedAt).toLocaleDateString('en-PH', { year:'numeric', month:'2-digit', day:'2-digit' }) + ').';
+    savedStatus.className = 'import-status ok';
+  }
+  const resetRow = document.getElementById('resetRow');
+  if (resetRow) resetRow.style.display = '';
+}
+
+document.getElementById('resetLink').addEventListener('click', () => {
+  try { localStorage.removeItem(STORAGE_KEY); } catch (err){}
+  PRODUCTS = DEFAULT_PRODUCTS;
+  totalCount.textContent = PRODUCTS.length.toLocaleString();
+  document.getElementById('resetRow').style.display = 'none';
+  setStatus('Cleared saved list. Showing the built-in list.', 'ok');
+  searchInput.value = '';
+  browseOpen = false;
+  render();
+});
+
+function escapeHtml(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[m]));
+}
+function fmtPrice(p){
+  return Number(p).toLocaleString('en-PH', { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+function firstLetterKey(name){
+  const c = String(name).trim().charAt(0).toUpperCase();
+  return c >= 'A' && c <= 'Z' ? c : '#'; // non-letter names bucket into '#'
+}
+
+function getFiltered(){
+  const q = searchInput.value.trim().toLowerCase();
+  if (q){
+    return PRODUCTS.filter(p =>
+      p[1].toLowerCase().includes(q) || p[0].toLowerCase().includes(q)
+    ).sort((a,b) => a[1].localeCompare(b[1]));
+  }
+  const rangeFn = RANGES[activeTab];
+  return PRODUCTS
+    .filter(p => {
+      const key = firstLetterKey(p[1]);
+      return key === '#' ? activeTab === 'AF' : rangeFn(key);
+    })
+    .sort((a,b) => a[1].localeCompare(b[1]));
+}
+
+function updateVisibility(){
+  const hasQuery = searchInput.value.trim().length > 0;
+  const showList = browseOpen || hasQuery;
+  listSection.style.display = showList ? '' : 'none';
+  browseWrap.style.display = browseOpen ? '' : 'none';
+  browseBtn.style.display = browseOpen ? 'none' : '';
+  hintText.style.display = browseOpen ? 'none' : '';
+}
+
+function render(){
+  const q = searchInput.value.trim();
+  updateVisibility();
+
+  const list = getFiltered();
+  listTitle.textContent = q ? 'Search results' : TAB_LABELS[activeTab];
+  resultCount.textContent = list.length.toLocaleString() + (list.length === 1 ? ' item' : ' items');
+
+  if (!list.length){
+    resultsList.innerHTML = `<div class="empty-list">No products found${q ? ` for "${escapeHtml(q)}"` : ''}.</div>`;
+    return;
+  }
+  resultsList.innerHTML = list.map(p => `
+    <div class="row-item">
+      <div>
+        <div class="rname">${escapeHtml(p[1])}</div>
+        <div class="rmeta">${escapeHtml(p[0])} · ${escapeHtml(p[2])}</div>
+      </div>
+      <div class="rprice">₱${fmtPrice(p[3])}</div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('tabBar').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  activeTab = btn.dataset.tab;
+  render();
+});
+
+browseBtn.addEventListener('click', () => {
+  browseOpen = true;
+  render();
+});
+
+backBtn.addEventListener('click', () => {
+  browseOpen = false;
+  searchInput.value = '';
+  render();
+});
+
+searchInput.addEventListener('input', render);
+
+/* ---- XLSX import ---- */
+const importBtn = document.getElementById('importBtn');
+const importInput = document.getElementById('importInput');
+const importStatus = document.getElementById('importStatus');
+
+function setStatus(msg, kind){
+  importStatus.textContent = msg;
+  importStatus.className = 'import-status' + (kind ? ' ' + kind : '');
+}
+
+function normHeader(s){
+  return String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// Find the header row (the one containing "product id"), then parse
+// every row below it into [id, name, unit, price] until the data runs out.
+function parseSheetRows(rows){
+  let headerIdx = -1, cols = {};
+  for (let i = 0; i < rows.length; i++){
+    const row = rows[i] || [];
+    const norm = row.map(normHeader);
+    const idCol = norm.findIndex(c => c === 'product id');
+    if (idCol !== -1){
+      headerIdx = i;
+      cols.id = idCol;
+      cols.name = norm.findIndex(c => c === 'name');
+      cols.unit = norm.findIndex(c => c === 'unit');
+      cols.selling = norm.findIndex(c => c === 'selling');
+      cols.base = norm.findIndex(c => c === 'base price');
+      break;
+    }
+  }
+  if (headerIdx === -1){
+    throw new Error('Could not find a "Product ID" header row in the file.');
+  }
+  // Prefer "Selling" price if present, otherwise fall back to "Base Price".
+  const priceCol = cols.selling !== -1 ? cols.selling : cols.base;
+  if (cols.name === -1 || cols.unit === -1 || priceCol === -1){
+    throw new Error('Missing one of the expected columns (Name, Unit, Selling/Base Price).');
+  }
+
+  const out = [];
+  for (let i = headerIdx + 1; i < rows.length; i++){
+    const row = rows[i] || [];
+    const id = row[cols.id];
+    const name = row[cols.name];
+    if (id == null || String(id).trim() === '') continue;
+    if (/^total record/i.test(String(id).trim())) continue;
+    if (name == null || String(name).trim() === '') continue;
+    const unit = row[cols.unit];
+    const priceRaw = row[priceCol];
+    const price = Number(String(priceRaw == null ? 0 : priceRaw).replace(/[^0-9.\-]/g, ''));
+    out.push([String(id).trim(), String(name).trim(), String(unit == null ? '' : unit).trim(), isNaN(price) ? 0 : price]);
+  }
+  if (!out.length){
+    throw new Error('No product rows were found below the header.');
+  }
+  return out;
+}
+
+// Look for an "As of MM/DD/YYYY" date string anywhere in the sheet's early rows.
+function findAsOfDate(rows){
+  for (let i = 0; i < Math.min(rows.length, 10); i++){
+    for (const cell of (rows[i] || [])){
+      const m = String(cell == null ? '' : cell).match(/as of\s+[\d/.\-]+/i);
+      if (m) return m[0].replace(/^as of\s+/i, 'As of ');
+    }
+  }
+  return null;
+}
+
+importBtn.addEventListener('click', () => importInput.click());
+
+importInput.addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  setStatus('Reading ' + file.name + '…');
+
+  const reader = new FileReader();
+  reader.onerror = () => setStatus('Could not read the file.', 'err');
+  reader.onload = (ev) => {
+    try {
+      const wb = XLSX.read(ev.target.result, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null });
+
+      const newProducts = parseSheetRows(rows);
+      const asOf = findAsOfDate(rows);
+
+      PRODUCTS = newProducts;
+      totalCount.textContent = PRODUCTS.length.toLocaleString();
+      if (asOf) document.getElementById('asOfDate').textContent = asOf;
+
+      searchInput.value = '';
+      browseOpen = false;
+      render();
+
+      const saved = saveToStorage(PRODUCTS, asOf);
+      setStatus('Imported ' + PRODUCTS.length.toLocaleString() + ' items from ' + file.name + '.' +
+        (saved ? ' Saved for next time.' : ' (Could not save locally — will reset on reload.)'), 'ok');
+    } catch (err){
+      setStatus('Import failed: ' + err.message, 'err');
+    } finally {
+      importInput.value = '';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+updateVisibility();
+render();
+</script>
+</body>
+</html>
